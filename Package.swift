@@ -74,7 +74,7 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/Provenance-Emu/PVLogging.git", from: "1.0.0")
+        .package(url: "https://github.com/Provenance-Emu/PVLogging.git", revision: "c2338feb5165a2bd9c5a1ec3c5b541a2227d22a8")
     ] + (buildFromSource ? sourceDependencies : []),
     targets: buildFromSource ? sourceTargets : binaryTargets,
     swiftLanguageModes: [.v5, .v6],
