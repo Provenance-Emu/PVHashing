@@ -20,6 +20,12 @@ final class NintendoDiscHeaderReaderTests: XCTestCase {
         XCTAssertEqual(result.platform, .gamecube)
     }
 
+    func testClassifiesISOFromIts32ByteMagicPrefix() {
+        let prefix = header("GALE01", platform: .gamecube).prefix(32)
+        XCTAssertEqual(NintendoDiscHeaderReader.container(of: prefix), .iso)
+        XCTAssertNil(NintendoDiscHeaderReader.parseDiscHeader(prefix))
+    }
+
     func testRVZAndWIAReadTheEmbeddedHeaderAfterTheChunkSize() async throws {
         let rvz = wrapped([0x52, 0x56, 0x5A, 0x01], offset: 0x58, disc: header("GALE01", platform: .gamecube))
         let wia = wrapped([0x57, 0x49, 0x41, 0x01], offset: 0x58, disc: header("RMCP01", platform: .wii))

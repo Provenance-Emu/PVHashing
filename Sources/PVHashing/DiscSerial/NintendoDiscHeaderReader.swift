@@ -39,7 +39,7 @@ public enum NintendoDiscHeaderReader {
     /// are recognized for format reporting, without extracting their headers.
     public static func container(of data: Data) -> NintendoDiscContainer {
         if let container = wrappedContainer(in: data) { return container }
-        return parseDiscHeader(data) == nil ? .unknown : .iso
+        return discPlatform(in: data) == nil ? .unknown : .iso
     }
 
     /// Reads a disc header from ISO/GCM, RVZ/WIA, WBFS or Dolphin's CISO.
@@ -54,10 +54,9 @@ public enum NintendoDiscHeaderReader {
     }
 
     static func matchesSerialMagic(_ data: Data) -> Bool {
-        switch wrappedContainer(in: data) {
-        case .rvz, .wia, .wbfs, .ciso: return true
-        case .gcz, .tgc: return false
-        default: return discPlatform(in: data) != nil
+        switch container(of: data) {
+        case .iso, .rvz, .wia, .wbfs, .ciso: return true
+        case .gcz, .tgc, .unknown: return false
         }
     }
 
