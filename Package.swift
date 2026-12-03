@@ -9,6 +9,7 @@ let libraryType: Product.Library.LibraryType? = environment["PV_XCFRAMEWORK_BUIL
 
 #if os(Linux)
 let buildFromSource = true
+let loggingProduct = "PVLogging"
 let sourceDependencies: [Package.Dependency] = [
     .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0")
 ]
@@ -17,15 +18,17 @@ let sourceImports: [Target.Dependency] = [
 ]
 #else
 let buildFromSource = binaryRelease == nil || environment["PV_BUILD_FROM_SOURCE"] != nil
-let sourceDependencies: [Package.Dependency] = [
+let loggingProduct = "PVLoggingCore"
+// Checksum is an opt-in source implementation. Its objects must stay out of the release framework.
+let sourceDependencies: [Package.Dependency] = libraryType == nil ? [
     .package(url: "https://github.com/JoeMatt/Checksum.git", from: "1.1.1")
-]
-let sourceImports: [Target.Dependency] = [
+] : []
+let sourceImports: [Target.Dependency] = libraryType == nil ? [
     .product(name: "Checksum", package: "Checksum")
-]
+] : []
 #endif
 
-let logging: Target.Dependency = .product(name: "PVLogging", package: "PVLogging")
+let logging: Target.Dependency = .product(name: loggingProduct, package: "PVLogging")
 let sourceTargets: [Target] = [
     .target(
         name: "PVHashing",
@@ -74,7 +77,7 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/Provenance-Emu/PVLogging.git", revision: "c2338feb5165a2bd9c5a1ec3c5b541a2227d22a8")
+        .package(url: "https://github.com/Provenance-Emu/PVLogging.git", from: "1.0.0")
     ] + (buildFromSource ? sourceDependencies : []),
     targets: buildFromSource ? sourceTargets : binaryTargets,
     swiftLanguageModes: [.v5, .v6],
