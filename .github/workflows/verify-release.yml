@@ -1,0 +1,78 @@
+name: Verify published release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version. Defaults to the selected tag or latest release.
+        type: string
+  pull_request:
+    paths:
+      - '.github/workflows/verify-release.yml'
+      - 'Packaging/Consumer/**'
+
+permissions:
+  contents: read
+
+jobs:
+  public-consumer:
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+      GH_TOKEN: ${{ github.token }}
+      REQUESTED_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the published release and tagged manifest
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$REQUESTED_VERSION"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test -z "$version" || test "$version" = "$GITHUB_REF_NAME"
+            version="$GITHUB_REF_NAME"
+          fi
+          if [[ -z "$version" ]]; then
+            version="$(gh release view --json tagName --jq .tagName)"
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh release view "$version" --json isDraft --jq .isDraft)" = false
+          git fetch --no-tags origin "refs/tags/$version"
+          revision="$(git rev-parse 'FETCH_HEAD^{commit}')"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$revision" = "$GITHUB_SHA"
+          fi
+          printf 'Validating PVHashing %s at %s\n' "$version" "$revision"
+          git worktree add --detach "$RUNNER_TEMP/pvhashing-release" "$revision"
+
+          asset="PVHashing.xcframework.zip"
+          asset_dir="$RUNNER_TEMP/pvhashing-assets"
+          gh release download "$version" -p "$asset" -p "$asset.sha256" -D "$asset_dir"
+          digest="$(shasum -a 256 "$asset_dir/$asset" | cut -d' ' -f1)"
+          test "$digest" = "$(cat "$asset_dir/$asset.sha256")"
+          expected_url="https://github.com/$GITHUB_REPOSITORY/releases/download/$version/$asset"
+          xcrun swift package --package-path "$RUNNER_TEMP/pvhashing-release" dump-package |
+            jq -e --arg checksum "$digest" --arg url "$expected_url"               'any(.targets[]; .type == "binary" and .name == "PVHashing" and .url == $url and .checksum == $checksum)'
+          printf 'version=%s\nrevision=%s\n' "$version" "$revision" >> "$GITHUB_OUTPUT"
+          printf 'PVHashing %s at %s\n\nXCFramework SHA-256 %s\n' \
+            "$version" "$revision" "$digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Resolve the public tag and run the binary consumer
+        env:
+          PVHASHING_TEST_VERSION: ${{ steps.release.outputs.version }}
+          EXPECTED_REVISION: ${{ steps.release.outputs.revision }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset PV_BUILD_FROM_SOURCE
+          consumer="$RUNNER_TEMP/pvhashing-consumer"
+          cp -R Packaging/Consumer "$consumer"
+          xcrun swift package --package-path "$consumer" resolve
+          jq -e --arg version "$PVHASHING_TEST_VERSION" --arg revision "$EXPECTED_REVISION"             'any(.pins[]; .identity == "pvhashing" and .state.version == $version and .state.revision == $revision)'             "$consumer/Package.resolved"
+          xcrun swift test --package-path "$consumer" --disable-automatic-resolution 2>&1 |
+            tee "$RUNNER_TEMP/pvhashing-consumer.log"
+          if grep -F 'is implemented in both' "$RUNNER_TEMP/pvhashing-consumer.log"; then
+            exit 1
+          fi
