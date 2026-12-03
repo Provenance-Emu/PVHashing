@@ -336,7 +336,7 @@ final class GameCubeDiscSerialPluginTests: XCTestCase {
     func testMatchesMagicBytesGameCube() {
         var data = Data(repeating: 0, count: 32)
         // GameCube magic at 0x1C.
-        let magic: [UInt8] = [0xC2, 0x33, 0x6F, 0xA5]
+        let magic: [UInt8] = [0xC2, 0x33, 0x9F, 0x3D]
         data.replaceSubrange(0x1C..<0x20, with: magic)
         XCTAssertTrue(plugin.matchesMagicBytes(data))
     }
@@ -397,7 +397,7 @@ final class GameCubeDiscSerialPluginTests: XCTestCase {
         let discID = Array("GALE01".utf8)
         header.replaceSubrange(0..<6, with: discID)
         // GameCube magic at 0x1C
-        let gcMagic: [UInt8] = [0xC2, 0x33, 0x6F, 0xA5]
+        let gcMagic: [UInt8] = [0xC2, 0x33, 0x9F, 0x3D]
         header.replaceSubrange(0x1C..<0x20, with: gcMagic)
 
         let isoURL = tmpDir.appendingPathComponent("game.iso")
@@ -420,6 +420,7 @@ final class GameCubeDiscSerialPluginTests: XCTestCase {
         // WBFS magic at file offset 0
         let wbfsMagic: [UInt8] = [0x57, 0x42, 0x46, 0x53]
         fileData.replaceSubrange(0..<4, with: wbfsMagic)
+        fileData[8] = 9
         // Disc header at file offset 512: "RMCE01" + Wii magic
         let discID = Array("RMCE01".utf8)
         fileData.replaceSubrange(512..<518, with: discID)
