@@ -3,7 +3,7 @@ import Foundation
 import PackageDescription
 
 // Populated only in the generated release tag.
-let binaryRelease: (version: String, checksums: [String: String])? = nil
+let binaryRelease: (version: String, checksums: [String: String])? = ("1.0.0", ["PVHashing": "8b8959acc8764bf70106e92ae0ad1a78250d4d1a0a11f82bd8c3e4c8839a7bbe"])
 let environment = ProcessInfo.processInfo.environment
 let libraryType: Product.Library.LibraryType? = environment["PV_XCFRAMEWORK_BUILD"] != nil ? .dynamic : nil
 
