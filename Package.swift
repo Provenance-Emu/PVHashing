@@ -1,18 +1,60 @@
 // swift-tools-version:6.0
-// The swift-tools-version declares the minimum version of Swift required to build this package.
+import Foundation
 import PackageDescription
 
+// Populated only in the generated release tag.
+let binaryRelease: (version: String, checksums: [String: String])? = nil
+let environment = ProcessInfo.processInfo.environment
+let libraryType: Product.Library.LibraryType? = environment["PV_XCFRAMEWORK_BUILD"] != nil ? .dynamic : nil
+
 #if os(Linux)
-let checksumDep: [Package.Dependency] = []
-let checksumTarget: [Target.Dependency] = []
-#else
-let checksumDep: [Package.Dependency] = [
-    .package(url: "https://github.com/JoeMatt/Checksum.git", from: "1.1.1"),
+let buildFromSource = true
+let sourceDependencies: [Package.Dependency] = [
+    .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0")
 ]
-let checksumTarget: [Target.Dependency] = [
-    "Checksum",
+let sourceImports: [Target.Dependency] = [
+    .product(name: "Crypto", package: "swift-crypto")
+]
+#else
+let buildFromSource = binaryRelease == nil || environment["PV_BUILD_FROM_SOURCE"] != nil
+let sourceDependencies: [Package.Dependency] = [
+    .package(url: "https://github.com/JoeMatt/Checksum.git", from: "1.1.1")
+]
+let sourceImports: [Target.Dependency] = [
+    .product(name: "Checksum", package: "Checksum")
 ]
 #endif
+
+let logging: Target.Dependency = .product(name: "PVLogging", package: "PVLogging")
+let sourceTargets: [Target] = [
+    .target(
+        name: "PVHashing",
+        dependencies: [logging] + sourceImports,
+        resources: [
+            .copy("PrivacyInfo.xcprivacy"),
+            .copy("ProvenanceLicense.md"),
+            .copy("ChecksumLicense.txt")
+        ]
+    ),
+    .testTarget(
+        name: "PVHashingTests",
+        dependencies: ["PVHashing"],
+        resources: [.copy("Resources/testFile.txt"), .copy("Resources/CHD")]
+    )
+]
+
+let binaryTargets: [Target] = binaryRelease.map { release in
+    release.checksums.sorted { $0.key < $1.key }.map { module, checksum in
+        let url = "https://github.com/Provenance-Emu/PVHashing/releases/download/\(release.version)"
+        return .binaryTarget(
+            name: module,
+            url: "\(url)/\(module).xcframework.zip",
+            checksum: checksum
+        )
+    } + [
+        .target(name: "PVHashingDependencies", dependencies: [logging], path: "Sources/BinaryDependencies")
+    ]
+} ?? []
 
 let package = Package(
     name: "PVHashing",
@@ -27,29 +69,14 @@ let package = Package(
     products: [
         .library(
             name: "PVHashing",
-            targets: ["PVHashing"]
+            type: buildFromSource ? libraryType : nil,
+            targets: buildFromSource ? ["PVHashing"] : ["PVHashing", "PVHashingDependencies"]
         )
     ],
     dependencies: [
-        .package(path: "../PVLogging"),
-        .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0"),
-    ] + checksumDep,
-    targets: [
-        .target(
-            name: "PVHashing",
-            dependencies: [
-                "PVLogging",
-                .product(name: "Crypto", package: "swift-crypto"),
-            ] + checksumTarget
-        ),
-
-        // MARK: SwiftPM tests
-        .testTarget(
-            name: "PVHashingTests",
-            dependencies: ["PVHashing"],
-            resources: [ .copy("Resources/testFile.txt"), .copy("Resources/CHD") ]
-        )
-    ],
+        .package(url: "https://github.com/Provenance-Emu/PVLogging.git", from: "1.0.0")
+    ] + (buildFromSource ? sourceDependencies : []),
+    targets: buildFromSource ? sourceTargets : binaryTargets,
     swiftLanguageModes: [.v5, .v6],
     cLanguageStandard: .gnu17,
     cxxLanguageStandard: .gnucxx20

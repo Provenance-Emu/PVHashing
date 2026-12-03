@@ -6,7 +6,7 @@ import Crypto
 #endif
 
 /// N64 ROM byte-order formats
-public enum N64ROMFormat: Equatable {
+@frozen public enum N64ROMFormat: Equatable {
     case z64              // Big-endian (native N64, canonical)
     case v64              // Byte-swapped within 16-bit words
     case n64              // Little-endian (every 4-byte group reversed)

@@ -3,8 +3,8 @@ import CryptoKit
 #else
 import Crypto
 #endif
-#if canImport(Checksum)
-import Checksum
+#if LEGACY_MD5 && canImport(Checksum)
+internal import Checksum
 #endif
 import Foundation
 import PVLogging
@@ -21,8 +21,9 @@ public extension Notification.Name {
 
 extension FileManager: MD5Provider {
     public func md5ForFile(at url: URL, fromOffset offset: UInt = 0) -> String? {
-        #if LEGACY_MD5
-        return url.checksum(algorithm: .md5, fromOffset: offset)
+        #if LEGACY_MD5 && canImport(Checksum)
+        guard let checksumOffset = Int64(exactly: offset) else { return nil }
+        return url.checksum(algorithm: .md5, fromOffset: checksumOffset)
         #else
         do {
             let md5Hash = try calculateMD5Synchronously(of: url, startingAt: UInt64(offset))

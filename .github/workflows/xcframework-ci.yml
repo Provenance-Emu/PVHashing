@@ -1,0 +1,15 @@
+name: XCFramework CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: Provenance-Emu/.github/.github/workflows/check-xcframework.yml@9099e1436875ec55d491234f13e0c21da03c4ca7
+    with:
+      modules: PVHashing

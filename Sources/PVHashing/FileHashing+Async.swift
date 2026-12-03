@@ -9,7 +9,7 @@ import PVLogging
 // MARK: - Streaming Event Type
 
 /// Events emitted during a streaming MD5 calculation.
-public enum MD5HashingEvent: Sendable {
+@frozen public enum MD5HashingEvent: Sendable {
     /// Intermediate progress update while reading the file.
     case progress(bytesProcessed: Int64, totalBytes: Int64)
     /// Final event when hashing is complete, carrying the uppercase hex MD5 string.

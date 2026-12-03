@@ -1,0 +1,33 @@
+name: Release XCFramework
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release (major.minor.patch)
+        required: true
+        type: string
+      ref:
+        description: Branch or commit to release
+        required: true
+        default: main
+        type: string
+      dry_run:
+        description: Build and check only
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    uses: Provenance-Emu/.github/.github/workflows/release-xcframework.yml@9099e1436875ec55d491234f13e0c21da03c4ca7
+    permissions:
+      contents: write
+    with:
+      version: ${{ inputs.version }}
+      ref: ${{ inputs.ref }}
+      dry_run: ${{ inputs.dry_run }}
+      modules: PVHashing
